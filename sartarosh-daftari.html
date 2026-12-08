@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sartarosh daftari</title>
+<meta name="claude:search" content="Sartaroshlar uchun navbat daftari. Mijozni vaqtga yozish, xizmatni bajarildi deb belgilash va kunlik daromadni ko‘rish mumkin. Barber booking and income tracker.">
+<style>
+:root{--bg:#eef3f2;--card:#fff;--ink:#152826;--mut:#5d716e;--acc:#0f6b62;--on:#fff;--red:#b3303b;--line:#cfdcda;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1a19;--card:#182725;--ink:#e6efed;--mut:#9ab0ac;--acc:#5cc4b7;--on:#06201d;--red:#ff8a91;--line:#2c403d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1a19;--card:#182725;--ink:#e6efed;--mut:#9ab0ac;--acc:#5cc4b7;--on:#06201d;--red:#ff8a91;--line:#2c403d;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+.pole{height:10px;border-radius:5px;background:repeating-linear-gradient(135deg,var(--red) 0 12px,var(--card) 12px 24px,var(--acc) 24px 36px,var(--card) 36px 48px)}
+h1{margin:14px 0 4px;font-size:26px}h2{font-size:18px;margin:22px 0 8px}p{margin:4px 0;color:var(--mut)}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
+button{cursor:pointer}.main{background:var(--acc);color:var(--on);border:0;font-weight:600}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px}form button{grid-column:1/-1}
+li{list-style:none;background:var(--card);border-radius:10px;padding:12px;margin:8px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+ul{padding:0;margin:0}li div{flex:1;min-width:150px;overflow-wrap:anywhere}li small{display:block;color:var(--mut)}li a{color:var(--acc)}.done b{text-decoration:line-through}
+</style></head><body><main>
+<div class="pole"></div>
+<h1>Sartarosh daftari</h1>
+<p id="sum"></p><p id="note">Yuklanmoqda…</p>
+<h2>Mijoz yozish</h2>
+<form id="f">
+<input name="n" placeholder="Ism" required aria-label="Ism">
+<input name="p" type="tel" placeholder="Telefon" aria-label="Telefon">
+<input name="d" type="date" required aria-label="Sana">
+<input name="t" type="time" required aria-label="Vaqt">
+<select name="s" aria-label="Xizmat"><option>Soch olish</option><option>Soqol olish</option><option>Soch va soqol</option><option>Bolalar sochi</option></select>
+<input name="c" type="number" min="0" step="1000" placeholder="Narx (so‘m)" required aria-label="Narx">
+<button class="main">Navbatga yozish</button>
+</form>
+<h2>Navbat</h2><input id="day" type="date" aria-label="Kunni tanlash"><ul id="list"></ul>
+</main>
+<script>
+const $=i=>document.getElementById(i),f=$('f');
+const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+f.d.value=$('day').value=today;
+let items=[],col=null,ready=false;
+function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
+function draw(){
+ const day=$('day').value,a=items.filter(x=>x.d===day).sort((x,y)=>x.t.localeCompare(y.t));
+ const money=a.filter(x=>x.done).reduce((s,x)=>s+x.c,0);
+ $('sum').textContent=`Tanlangan kun: ${a.length} ta mijoz, daromad ${money.toLocaleString('ru-RU')} so‘m`;
+ $('list').replaceChildren(...a.map(x=>{
+  const li=el('li'),info=el('div');if(x.done)li.className='done';
+  info.append(el('b',`${x.t}  ${x.n}`),el('small',`${x.s}, ${x.c.toLocaleString('ru-RU')} so‘m`));
+  if(x.p){const l=el('a',x.p);l.href='tel:'+x.p.replace(/[^+\d]/g,'');info.append(l)}
+  const ok=el('button',x.done?'Qaytarish':'Bajarildi');ok.onclick=()=>save({...x,done:!x.done});
+  const rm=el('button','O‘chirish');rm.onclick=()=>{if(rm.dataset.sure)remove(x.id);else{rm.dataset.sure=1;rm.textContent='Aniqmi?'}};
+  li.append(info,ok,rm);return li}));
+ if(!a.length)$('list').append(el('p','Bu kunga hali hech kim yozilmagan.'));
+}
+const fail=()=>$('note').textContent='Saqlab bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.';
+async function save(x){
+ try{if(col){const{id,...data}=x;await col.doc(id).set(data)}else{items=items.filter(y=>y.id!==x.id).concat(x);keep();draw()}return true}catch(e){fail();return false}
+}
+async function remove(id){
+ try{if(col)await col.doc(id).delete();else{items=items.filter(y=>y.id!==id);keep();draw()}}catch(e){fail()}
+}
+f.onsubmit=async e=>{
+ e.preventDefault();if(!ready)return;
+ const v=Object.fromEntries(new FormData(f));
+ if(items.some(x=>x.d===v.d&&x.t===v.t)){$('note').textContent='Bu vaqt band. Boshqa vaqt tanlang.';return}
+ $('note').textContent='';$('day').value=v.d;
+ if(await save({...v,c:Number(v.c),done:false,id:'b'+Date.now()})){f.n.value=f.p.value=f.t.value='';draw()}
+};
+$('day').onchange=draw;
+function keep(){localStorage.setItem('sartarosh',JSON.stringify(items))}
+try{items=JSON.parse(localStorage.getItem('sartarosh'))||[];ready=true;$('note').textContent=''}
+catch(e){$('note').textContent='Brauzer xotirasini o‘qib bo‘lmadi.'}
+draw();
+</script></body></html>
